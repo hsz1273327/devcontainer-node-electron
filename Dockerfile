@@ -88,7 +88,7 @@ RUN set -eux; \
     mkdir -p /opt/corepack; \
     corepack enable; \
     corepack prepare pnpm@latest --activate; \
-    chmod -R a+rX /opt/corepack
+    pnpm --version
 
 COPY --chmod=0755 bin/xvfb-run-safe /usr/local/bin/xvfb-run-safe
 
@@ -122,7 +122,7 @@ RUN set -eux; \
     echo "${USERNAME} ALL=(root) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}"; \
     chmod 0440 "/etc/sudoers.d/${USERNAME}"; \
     mkdir -p /cache/npm /cache/pnpm-store /cache/yarn /cache/ms-playwright /cache/electron /cache/electron-builder /cache/xdg /workspaces; \
-    chown -R "${USER_UID}:${USER_GID}" /cache /workspaces
+    chown -R "${USER_UID}:${USER_GID}" /cache /workspaces /opt/corepack
 
 USER ${USERNAME}
 
