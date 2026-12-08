@@ -1,19 +1,28 @@
 {
-  "name": "Dev Container",
-  "image": "ghcr.io/hsz1273327/devcontainer-template:debian12-v0.1.0",
+  "name": "Node.js & Electron Dev Container",
+  "image": "ghcr.io/hsz1273327/devcontainer-node-electron:node24-v0.1.0",
   "remoteUser": "dev",
   "mounts": [
-    "source=devcontainer-template-cache,target=/cache,type=volume"
+    "source=devcontainer-node-electron-cache,target=/cache,type=volume"
   ],
   "remoteEnv": {
+    "NPM_CONFIG_REGISTRY": "${localEnv:NPM_CONFIG_REGISTRY}",
     "HTTP_PROXY": "${localEnv:HTTP_PROXY}",
+    "http_proxy": "${localEnv:http_proxy}",
     "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+    "https_proxy": "${localEnv:https_proxy}",
     "NO_PROXY": "${localEnv:NO_PROXY}",
-    "ALL_PROXY": "${localEnv:ALL_PROXY}"
+    "no_proxy": "${localEnv:no_proxy}",
+    "ALL_PROXY": "${localEnv:ALL_PROXY}",
+    "all_proxy": "${localEnv:all_proxy}"
   },
+  "postCreateCommand": "for d in /cache /cache/npm /cache/pnpm-store /cache/yarn /cache/ms-playwright /cache/electron /cache/electron-builder /cache/xdg; do [ -d \"$d\" ] || sudo mkdir -p \"$d\"; [ -w \"$d\" ] || sudo chown -R \"$(id -u):$(id -g)\" \"$d\"; done",
   "customizations": {
     "vscode": {
-      "extensions": []
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ]
     }
   }
 }
