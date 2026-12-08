@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE_TAG: devcontainer-template:verify
+  IMAGE_TAG: devcontainer-node-electron:verify
 
 jobs:
   verify:
@@ -40,14 +40,14 @@ jobs:
 
       - name: Run smoke tests with empty named cache volume
         run: |
-          docker volume create verify-cache
+          docker volume create verify-node-cache
           docker run --rm \
             -v "${{ github.workspace }}/test:/test:ro" \
-            -v verify-cache:/cache \
+            -v verify-node-cache:/cache \
             "${{ env.IMAGE_TAG }}" \
             bash /test/smoke.sh
 
       - name: Clean up test volumes
         if: always()
         run: |
-          docker volume rm -f verify-cache || true
+          docker volume rm -f verify-node-cache || true

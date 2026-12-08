@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and push (e.g. debian12-v0.1.0, node22-v0.1.0)"
+        description: "Release tag to build and push (e.g. node24-v0.1.0)"
         required: true
         type: string
 
@@ -18,15 +18,14 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   PLATFORMS: linux/amd64,linux/arm64
-  RUNTIME_BUILD_ARG: RUNTIME_VERSION
 
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
     outputs:
       full_tag: ${{ steps.meta.outputs.full_tag }}
-      runtime_version: ${{ steps.meta.outputs.runtime_version }}
-      runtime_tag: ${{ steps.meta.outputs.runtime_tag }}
+      node_major: ${{ steps.meta.outputs.node_major }}
+      node_tag: ${{ steps.meta.outputs.node_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,15 +36,14 @@ jobs:
         id: meta
         run: |
           TAG="${{ inputs.tag || github.event.release.tag_name || github.ref_name }}"
-          if [[ ! "${TAG}" =~ ^([a-z][a-z-]*)([0-9]+(\.[0-9]+)*)-v[0-9]+\.[0-9]+\.[0-9]+.*$ ]]; then
-            echo "ERROR: Tag '${TAG}' must match pattern <runtime><version>-v<semver> (e.g. debian12-v0.1.0, go1.25-v0.1.0, node22-v0.1.0)" >&2
+          if [[ ! "${TAG}" =~ ^node([0-9]+)-v[0-9]+\.[0-9]+\.[0-9]+.*$ ]]; then
+            echo "ERROR: Tag '${TAG}' must match pattern node<major>-v<semver> (e.g. node24-v0.1.0)" >&2
             exit 1
           fi
-          RUNTIME_NAME="${BASH_REMATCH[1]}"
-          RUNTIME_VERSION="${BASH_REMATCH[2]}"
+          NODE_MAJOR="${BASH_REMATCH[1]}"
           echo "full_tag=${TAG}" >> "${GITHUB_OUTPUT}"
-          echo "runtime_version=${RUNTIME_VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "runtime_tag=${RUNTIME_NAME}${RUNTIME_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "node_major=${NODE_MAJOR}" >> "${GITHUB_OUTPUT}"
+          echo "node_tag=node${NODE_MAJOR}" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -56,25 +54,25 @@ jobs:
           context: .
           load: true
           build-args: |
-            ${{ env.RUNTIME_BUILD_ARG }}=${{ steps.meta.outputs.runtime_version }}
-          tags: devcontainer-template:release-test
+            NODE_VERSION=${{ steps.meta.outputs.node_major }}
+          tags: devcontainer-node-electron:release-test
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Run smoke tests
         run: |
-          docker volume create rel-cache
+          docker volume create rel-node-cache
           docker run --rm \
-            -e "EXPECTED_RUNTIME_VERSION=${{ steps.meta.outputs.runtime_version }}" \
+            -e "EXPECTED_NODE_MAJOR=${{ steps.meta.outputs.node_major }}" \
             -v "${{ github.workspace }}/test:/test:ro" \
-            -v rel-cache:/cache \
-            devcontainer-template:release-test \
+            -v rel-node-cache:/cache \
+            devcontainer-node-electron:release-test \
             bash /test/smoke.sh
 
       - name: Clean up test volumes
         if: always()
         run: |
-          docker volume rm -f rel-cache || true
+          docker volume rm -f rel-node-cache || true
 
   release:
     needs: smoke-test
@@ -105,10 +103,10 @@ jobs:
           platforms: ${{ env.PLATFORMS }}
           push: true
           build-args: |
-            ${{ env.RUNTIME_BUILD_ARG }}=${{ needs.smoke-test.outputs.runtime_version }}
+            NODE_VERSION=${{ needs.smoke-test.outputs.node_major }}
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.full_tag }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.runtime_tag }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.node_tag }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
